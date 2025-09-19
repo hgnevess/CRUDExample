@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gerenciamento de Clientes</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    h1 { text-align: center; }
+    form { margin-bottom: 20px; }
+    input { padding: 5px; margin: 5px; }
+    button { padding: 5px 10px; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+    table, th, td { border: 1px solid #ccc; }
+    th, td { padding: 10px; text-align: center; }
+    #logoutBtn { float:right; margin-top:10px; }
+  </style>
+</head>
+<body>
+  <div id="nomeUsuario"></div>
+  <button id="logoutBtn">Sair</button>
+  <h1>Gerenciamento de Clientes</h1>
+
+  <form id="formCliente">
+    <input type="hidden" id="clienteId">
+    <input type="text" id="nome" placeholder="Nome" required>
+    <input type="email" id="email" placeholder="Email" required>
+    <button type="submit">Salvar</button>
+  </form>
+
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Nome</th>
+        <th>Email</th>
+        <th>Ações</th>
+      </tr>
+    </thead>
+    <tbody id="tabelaClientes">
+      <!-- Clientes serão inseridos aqui -->
+    </tbody>
+  </table>
+
+  <script>
+    // Exemplo simples de controle de sessão (ajuste conforme sua autenticação)
+    function verificarSessao() {
+      const usuario = sessionStorage.getItem('usuarioLogado');
+      if (!usuario) {
+        window.location.href = "login.html";
+      } else {
+        document.getElementById("nomeUsuario").innerText = "Bem-vindo, " + usuario + "!";
+      }
+    }
+    verificarSessao();
+
+    document.getElementById("logoutBtn").onclick = function() {
+      sessionStorage.removeItem('usuarioLogado');
+      window.location.href = "login.html";
+    };
+
+    // CRUD de clientes
+    const API_URL = "http://localhost:8080/clientes";
+
+    async function carregarClientes() {
+      const resp = await fetch(API_URL);
+      const clientes = await resp.json();
+      const tabela = document.getElementById("tabelaClientes");
+      tabela.innerHTML = "";
+      clientes.forEach(cliente => {
+        tabela.innerHTML += `
+          <tr>
+            <td>${cliente.id}</td>
+            <td>${cliente.nome}</td>
+            <td>${cliente.email}</td>
+            <td>
+              <button onclick="editarCliente(${cliente.id}, '${cliente.nome}', '${cliente.email}')">Editar</button>
+              <button onclick="deletarCliente(${cliente.id})">Excluir</button>
+            </td>
+          </tr>
+        `;
+      });
+    }
+
+    document.getElementById("formCliente").onsubmit = async function(e) {
+      e.preventDefault();
+      const id = document.getElementById("clienteId").value;
+      const nome = document.getElementById("nome").value;
+      const email = document.getElementById("email").value;
+      const cliente = { nome, email };
+
+      if (id) {
+        // Atualizar cliente
+        await fetch(`${API_URL}/${id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(cliente)
+        });
+      } else {
+        // Criar novo cliente
+        await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(cliente)
+        });
+      }
+      document.getElementById("formCliente").reset();
+      document.getElementById("clienteId").value = "";
+      carregarClientes();
+    };
+
+    window.editarCliente = function(id, nome, email) {
+      document.getElementById("clienteId").value = id;
+      document.getElementById("nome").value = nome;
+      document.getElementById("email").value = email;
+    };
+
+    window.deletarCliente = async function(id) {
+      await fetch(`${API_URL}/${id}`, { method: "DELETE" });
+      carregarClientes();
+    };
+
+    // Carregar clientes ao abrir a página
+    carregarClientes();
+  </script>
+</body>
+</html>
